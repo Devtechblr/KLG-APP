@@ -138,6 +138,20 @@ export function createBackend() {
           return ok({ success: true, data: { ...item } });
         }
       }
+      // menuController.createMenuItem: POST /admin/menu (multipart, admin website's Add item)
+      if (method === 'POST' && path === '/admin/menu') {
+        const role = state.admins.find((a) => a._id === auth.id)?.role;
+        if (!['Super Admin', 'Admin'].includes(role)) return fail(403, 'Forbidden: insufficient role');
+        if (!body.name || !body.category || body.price === undefined) return fail(400, 'name, category and price are required');
+        const item = {
+          id: `m${state.menuItems.length + 1}`, name: body.name, category: body.category, price: Number(body.price),
+          deliveryPrice: body.deliveryPrice !== undefined ? Number(body.deliveryPrice) : undefined,
+          prepTime: Number(body.prepTime || 15), isVeg: body.isVeg !== 'false', isAvailable: body.isAvailable !== 'false',
+          imageUrl: body.image ? 'https://example.test/item.webp' : '',
+        };
+        state.menuItems.push(item);
+        return ok({ data: { ...item, _id: item.id } }, 201);
+      }
       if (path === '/admin/order-modes' && !state.oldServer) {
         const role = state.admins.find((a) => a._id === auth.id)?.role;
         if (!['Super Admin', 'Admin', 'Delivery'].includes(role)) return fail(403, 'Forbidden: insufficient role');
@@ -311,7 +325,10 @@ export function createBackend() {
     if (!url.href.startsWith(BASE)) throw new TypeError(`Unexpected request to ${url.href}`);
     const path = url.pathname.replace(/^\/api/, '');
     const method = (init.method || 'GET').toUpperCase();
-    const body = init.body ? JSON.parse(init.body) : {};
+    // multipart (FormData) bodies arrive as plain string fields, like multer gives the server
+    const isForm = typeof FormData !== 'undefined' && init.body instanceof FormData;
+    if (isForm && init.headers?.['Content-Type']) throw new TypeError('FormData must not set Content-Type');
+    const body = !init.body ? {} : isForm ? Object.fromEntries(init.body.entries()) : JSON.parse(init.body);
     const header = init.headers?.Authorization || init.headers?.authorization || '';
     const token = header.replace(/^Bearer /, '');
     const auth = token ? state.tokens.get(token) : null;

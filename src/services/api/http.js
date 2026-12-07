@@ -26,7 +26,9 @@ export async function api(path, { method = 'GET', body, query, auth = true, time
   if (query) Object.entries(query).forEach(([k, v]) => v != null && v !== '' && url.searchParams.set(k, v));
 
   const headers = { Accept: 'application/json', ...extra };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  // FormData (photo uploads): fetch sets the multipart boundary itself.
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   const t = auth ? token() : null;
   if (t) headers.Authorization = `Bearer ${t}`;
 
@@ -37,7 +39,7 @@ export async function api(path, { method = 'GET', body, query, auth = true, time
     res = await fetch(url.toString(), {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       signal: ctrl.signal,
     });
   } catch (e) {

@@ -6,6 +6,7 @@ import DeliveryDetails from './pages/DeliveryDetails';
 import Drivers from './pages/Drivers';
 import DriverPerformance from './pages/DriverPerformance';
 import Settings from './pages/Settings';
+import MenuItems from './pages/MenuItems';
 import Login from './pages/Login';
 import DriverActive from './pages/driver/DriverActive';
 import DriverHistory from './pages/driver/DriverHistory';
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="delivery-orders/:id" element={<DeliveryDetails />} />
         <Route path="drivers" element={<Drivers />} />
         <Route path="driver-performance" element={<DriverPerformance />} />
+        <Route path="menu-items" element={<MenuItems />} />
         <Route path="settings" element={<Settings />} />
       </Route>
 

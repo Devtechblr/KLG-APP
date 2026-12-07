@@ -157,6 +157,15 @@ export const apiService = {
       const { data } = await api(`/admin/staff/menu-items/${id}`, { method: 'PATCH', body: { isAvailable } });
       return data;
     },
+    // New menu item: same call as the admin website's Food Items → Add item
+    // (POST /admin/menu, multipart; the photo goes in the "image" field).
+    createMenuItem: async (item, imageFile) => {
+      const form = new FormData();
+      Object.entries(item).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') form.append(k, String(v)); });
+      if (imageFile) form.append('image', imageFile);
+      const { data } = await api('/admin/menu', { method: 'POST', body: form, timeoutMs: 60000 });
+      return data;
+    },
     markNotificationRead: (id) => api(`/rider/notifications/${id}/read`, { method: 'POST', body: {} }),
     sendLocation: (order, coords) => api(`/rider/orders/${encodeURIComponent(order.id)}/location`, {
       method: 'POST', body: { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy },

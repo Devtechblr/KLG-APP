@@ -691,6 +691,13 @@ button.stat-card:active { transform: scale(.98); }
 .prefix-input input { border: 0; padding: 0; min-height: 42px; outline: none; flex: 1; min-width: 0; font-size: 16px; }
 .prefix-input:focus-within { border-color: var(--orange); box-shadow: 0 0 0 4px rgba(255, 104, 27, .12); }
 .err { color: var(--danger); font-size: 12px; font-style: normal; }
+.textarea { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: #fff; font-size: 16px; resize: vertical; }
+.textarea:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 4px rgba(255, 104, 27, .12); }
+.photo-empty { width: 100%; min-height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1.5px dashed var(--line); border-radius: 14px; background: var(--orange-50); color: var(--text-2); font-size: 13px; font-weight: 600; }
+.photo-preview { position: relative; width: 120px; height: 120px; border-radius: 14px; overflow: hidden; }
+.photo-preview img { width: 100%; height: 100%; object-fit: cover; }
+.photo-preview .icon-btn { position: absolute; top: 6px; right: 6px; background: rgba(255, 255, 255, .92); width: 30px; height: 30px; min-height: 0; }
+.menu-items-card { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .form-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 4px; }
 
 /* ---------- Reports / settings ---------- */

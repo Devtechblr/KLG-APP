@@ -348,6 +348,58 @@ describe('menu items on / off (top bar, no PIN)', () => {
   });
 });
 
+describe('Menu Items page (add + hide)', () => {
+  const openPage = async (email, password) => {
+    let view = renderApp();
+    await signIn(email, password);
+    await waitFor(() => expect(localStorage.getItem('klg.session')).not.toBeNull());
+    view.unmount();
+    view = renderApp('/admin/menu-items');
+    await screen.findByRole('checkbox', { name: 'Dosa' });
+    return view;
+  };
+
+  it('adds a new item with the same multipart call as the website; it shows in the list', async () => {
+    const be = installFakeBackend();
+    await openPage('owner@klg.test', 'owner-pass');
+    click('Add item');
+    const sheet = await screen.findByRole('dialog', { name: 'Add menu item' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Add item' }));
+    expect(within(sheet).getByText('Enter the item name')).toBeInTheDocument();
+    expect(be.state.calls.some((c) => c.path === '/admin/menu')).toBe(false);
+
+    fireEvent.change(within(sheet).getByPlaceholderText('e.g. Masala Dosa'), { target: { value: 'Masala Dosa' } });
+    fireEvent.change(within(sheet).getByLabelText('Item category'), { target: { value: 'south-indian' } });
+    fireEvent.change(within(sheet).getByLabelText('Price'), { target: { value: '70' } });
+    fireEvent.change(within(sheet).getByLabelText('Delivery price'), { target: { value: '85' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Add item' }));
+
+    await waitFor(() => expect(be.state.menuItems.find((i) => i.name === 'Masala Dosa')).toBeTruthy());
+    const added = be.state.menuItems.find((i) => i.name === 'Masala Dosa');
+    expect(added).toMatchObject({ category: 'south-indian', price: 70, deliveryPrice: 85, prepTime: 15, isVeg: true, isAvailable: true });
+    expect(await screen.findByRole('checkbox', { name: 'Masala Dosa' })).toBeChecked();
+  });
+
+  it('hides an item from customers with its switch', async () => {
+    const be = installFakeBackend();
+    await openPage('desk@klg.test', 'desk-pass');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Coffee' }));
+    await waitFor(() => expect(be.state.menuItems.find((i) => i.name === 'Coffee').isAvailable).toBe(false));
+  });
+
+  it('a Delivery login that cannot add items gets a clear message', async () => {
+    const be = installFakeBackend();
+    await openPage('desk@klg.test', 'desk-pass');
+    click('Add item');
+    const sheet = await screen.findByRole('dialog', { name: 'Add menu item' });
+    fireEvent.change(within(sheet).getByPlaceholderText('e.g. Masala Dosa'), { target: { value: 'Vada' } });
+    fireEvent.change(within(sheet).getByLabelText('Price'), { target: { value: '30' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Add item' }));
+    expect(await within(sheet).findByText(/cannot add menu items/)).toBeInTheDocument();
+    expect(be.state.menuItems.some((i) => i.name === 'Vada')).toBe(false);
+  });
+});
+
 describe('new order popup and auto-accept', () => {
   it('pops up with Accept and Reject; Accept moves the order to Preparing', async () => {
     const be = installFakeBackend();

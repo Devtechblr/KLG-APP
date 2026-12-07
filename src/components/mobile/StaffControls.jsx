@@ -9,13 +9,15 @@ import { apiService } from '../../services/api/apiService';
 import { friendlyError } from '../../utils/errors';
 import { useUi } from '../../context/DataContext';
 
-const itemsError = (e) => {
+export const itemsError = (e) => {
   if (e.status === 403) return 'Your login cannot change menu items. Ask an Admin.';
   if (e.status === 404) return 'Needs the latest KLG server update.';
   return friendlyError(e);
 };
 
-function ItemList() {
+// Also used by the Menu Items page; bump reloadKey to fetch the list again
+// (e.g. after adding an item). onLoad hands the categories to the parent.
+export function ItemList({ reloadKey = 0, onLoad }) {
   const { toast } = useUi();
   const [data, setData] = useState(null); // { items, categories }
   const [error, setError] = useState('');
@@ -25,9 +27,9 @@ function ItemList() {
 
   const load = () => {
     setError('');
-    apiService.actions.staffMenu().then(setData).catch((e) => setError(itemsError(e)));
+    apiService.actions.staffMenu().then((d) => { setData(d); onLoad?.(d); }).catch((e) => setError(itemsError(e)));
   };
-  useEffect(load, []);
+  useEffect(load, [reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const items = data?.items || [];
   const catName = useMemo(() => Object.fromEntries((data?.categories || []).map((c) => [c.slug, c.name])), [data]);
