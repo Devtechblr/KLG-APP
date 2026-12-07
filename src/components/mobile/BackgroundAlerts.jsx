@@ -24,7 +24,7 @@ export default function BackgroundAlerts() {
 
   return (
     <div className="mt">
-      <p className="muted small"><b>To ring when the app is closed</b>, this phone needs:</p>
+      <p className="sub-head">Ring when the app is closed</p>
       <ul className="rank-list">
         {items.map((it) => (
           <li key={it.what}>
@@ -33,12 +33,7 @@ export default function BackgroundAlerts() {
           </li>
         ))}
       </ul>
-      <p className="muted small">
-        {push.autoStartScreen
-          ? 'Turn on auto-launch for KLG Delivery on the screen that opens. '
-          : `On ${push.manufacturer || 'this phone'}: App info → Battery → allow background activity. `}
-        Don&apos;t swipe the app away from recent apps; lock it there if your phone allows.
-      </p>
+      <p className="muted small">Don&apos;t swipe the app away from recent apps.</p>
     </div>
   );
 }

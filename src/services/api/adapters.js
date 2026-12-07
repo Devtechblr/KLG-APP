@@ -103,12 +103,16 @@ export function toOrder(o, { meId } = {}) {
   };
 }
 
+// Hidden email the app gives a new driver (see upsertDriver); never shown.
+const HIDDEN_EMAIL = /@driver\.klg\.invalid$/i;
+export const hiddenDriverEmail = (phone) => `${String(phone).replace(/\D/g, '').slice(-10)}@driver.klg.invalid`;
+
 export function toDriver(r) {
   return {
     id: idOf(r._id || r.id),
     name: r.name || 'Driver',
     phone: String(r.phone || '').replace(/\D/g, '').slice(-10),
-    email: r.email || '',
+    email: HIDDEN_EMAIL.test(r.email || '') ? '' : r.email || '',
     vehicle: 'Vehicle',
     vehicleNo: r.vehicleNumber || '',
     online: r.status !== 'OFFLINE',

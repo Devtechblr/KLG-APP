@@ -3,12 +3,12 @@
 // sent as raw ESC/POS bytes by the native KlgNative plugin (BluetoothPrinter.java).
 // In a browser there is no Bluetooth access, so printing falls back to the
 // browser's print dialog (utils/receipt.js).
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
+import { KlgNative } from './klgNative';
 import { api } from '../api/http';
 import { receiptBytes, toBase64 } from '../../utils/escpos';
 import { printReceipt as printInBrowser } from '../../utils/receipt';
 
-const KlgNative = registerPlugin('KlgNative');
 const PRINTER_KEY = 'klg.printer';
 const PRINTED_KEY = 'klg.printedOrders';
 const MAX_PRINTED = 300;

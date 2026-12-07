@@ -1,7 +1,7 @@
 // Production data service: talks to the shared KLG backend REST API.
 // The backend's source of truth is MongoDB; this app never writes to Firestore directly.
 import { api } from './http';
-import { buildDb } from './adapters';
+import { buildDb, hiddenDriverEmail } from './adapters';
 import { POLL_MS } from '../../config';
 
 const SESSION_KEY = 'klg.session';
@@ -116,6 +116,11 @@ export const apiService = {
     upsertDriver: (d) => {
       const body = { name: d.name, phone: d.phone, vehicleNumber: d.vehicleNo, status: d.online ? 'AVAILABLE' : 'OFFLINE' };
       if (d.email) body.email = d.email;
+      // The app has no email field, but the server's riders collection has a
+      // unique email index: only ONE driver may be saved without an email. A new
+      // driver gets a hidden one from their (unique) mobile number. ".invalid" is
+      // reserved, never delivers mail, and is hidden again in toDriver().
+      else if (!d.id) body.email = hiddenDriverEmail(d.phone);
       if (d.password) body.password = d.password;
       return d.id ? api(`/admin/riders/${d.id}`, { method: 'PUT', body }) : api('/admin/riders', { method: 'POST', body });
     },
@@ -164,6 +169,24 @@ export const apiService = {
       Object.entries(item).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') form.append(k, String(v)); });
       if (imageFile) form.append('image', imageFile);
       const { data } = await api('/admin/menu', { method: 'POST', body: form, timeoutMs: 60000 });
+      return data;
+    },
+    // Full item (price, parcel amount…) for editing: the staff list only has
+    // name / photo / ON-OFF, so read it from the website's admin list.
+    menuItemDetails: async (id) => {
+      const { data } = await api('/admin/menu?limit=1000');
+      const list = Array.isArray(data) ? data : data?.items || [];
+      const found = list.find((i) => (i._id || i.id) === id);
+      if (!found) throw Object.assign(new Error('Item not found. Pull down to refresh the list.'), { status: 404 });
+      return found;
+    },
+    // Edit: same call as the website's Food Items → Edit (PUT /admin/menu/:id,
+    // multipart). Every field is sent so nothing is left out.
+    updateMenuItem: async (id, item, imageFile) => {
+      const form = new FormData();
+      Object.entries(item).forEach(([k, v]) => { if (v !== undefined && v !== null) form.append(k, String(v)); });
+      if (imageFile) form.append('image', imageFile);
+      const { data } = await api(`/admin/menu/${id}`, { method: 'PUT', body: form, timeoutMs: 60000 });
       return data;
     },
     markNotificationRead: (id) => api(`/rider/notifications/${id}/read`, { method: 'POST', body: {} }),

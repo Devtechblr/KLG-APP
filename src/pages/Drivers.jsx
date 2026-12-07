@@ -23,12 +23,13 @@ export function DriverForm({ initial, onSave, onCancel }) {
   const isNew = !initial?.id;
   // Real accounts: a new driver needs a password to sign in (min 6 chars).
   const pwOk = USE_MOCK_DATA || (isNew ? f.password.length >= 6 : !f.password || f.password.length >= 6);
-  const emailOk = !f.email || /^\S+@\S+\.\S+$/.test(f.email);
-  const valid = f.name.trim().length >= 2 && phoneOk && f.vehicleNo.trim() && pwOk && emailOk;
+  // No email field: drivers sign in with their mobile number. An existing
+  // driver's email (added on the website) is kept as it is.
+  const valid = f.name.trim().length >= 2 && phoneOk && f.vehicleNo.trim() && pwOk;
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
 
   return (
-    <form className="form" onSubmit={(e) => { e.preventDefault(); setTouched(true); if (valid) onSave({ ...f, name: f.name.trim(), email: f.email.trim().toLowerCase(), vehicleNo: f.vehicleNo.trim().toUpperCase() }); }}>
+    <form className="form" onSubmit={(e) => { e.preventDefault(); setTouched(true); if (valid) onSave({ ...f, name: f.name.trim(), vehicleNo: f.vehicleNo.trim().toUpperCase() }); }}>
       <label className="field"><span>Full name</span>
         <input value={f.name} onChange={set('name')} placeholder="e.g. Ramesh Kumar" autoComplete="off" />
         {touched && f.name.trim().length < 2 && <em className="err">Enter the driver's name</em>}
@@ -39,14 +40,9 @@ export function DriverForm({ initial, onSave, onCancel }) {
       </label>
       {!USE_MOCK_DATA && (
         <>
-          <label className="field"><span>Email (optional)</span>
-            <input value={f.email} onChange={set('email')} inputMode="email" autoCapitalize="none" placeholder="driver@example.com" autoComplete="off" />
-            {touched && !emailOk && <em className="err">Enter a valid email</em>}
-          </label>
           <label className="field"><span>{isNew ? 'Password' : 'New password (leave blank to keep)'}</span>
             <input type="text" value={f.password} onChange={set('password')} placeholder="At least 6 characters" autoComplete="new-password" />
             {touched && !pwOk && <em className="err">At least 6 characters</em>}
-            <small className="muted">The driver signs in with their mobile number and this password.</small>
           </label>
         </>
       )}
@@ -110,7 +106,7 @@ export default function Drivers() {
       </div>
       <button className="card link-card" onClick={() => navigate('/admin/driver-performance')}>
         <span className="more-icon"><Gauge size={20} /></span>
-        <span className="grow"><strong>Driver Performance</strong><small className="muted">Rides & distance — today, week, month, lifetime</small></span>
+        <span className="grow"><strong>Driver Performance</strong></span>
         <ChevronRight size={18} className="muted" />
       </button>
 

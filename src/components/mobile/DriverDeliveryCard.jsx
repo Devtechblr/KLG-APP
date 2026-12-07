@@ -87,12 +87,16 @@ export function JobSteps({ order }) {
   );
 }
 
-export function LiveLocationPill({ sharing }) {
+export function LiveLocationPill({ sharing, toPickup = false }) {
   if (!sharing) return null;
+  const who = toPickup ? 'the restaurant' : 'customer';
   return sharing === 'denied'
-    ? <p className="live-pill off"><LocateFixed size={14} /> Location is off · allow location so the customer can track you</p>
-    : <p className="live-pill"><span className="live-dot" /> Live location shared with customer</p>;
+    ? <p className="live-pill off"><LocateFixed size={14} /> Location is off · allow location so {toPickup ? 'the restaurant' : 'the customer'} can track you</p>
+    : <p className="live-pill"><span className="live-dot" /> Live location shared with {who}</p>;
 }
+
+// Location is shared from accept: riding to the restaurant, then the delivery.
+export const sharesLocation = (o) => o.status === 'OUT_FOR_DELIVERY' || (o.riderAccepted && !o.offer && !['DELIVERED', 'CANCELLED'].includes(o.status));
 
 export default function DriverDeliveryCard({ order, customer, done = false }) {
   const navigate = useNavigate();
@@ -131,7 +135,7 @@ export default function DriverDeliveryCard({ order, customer, done = false }) {
         <>
           <JobSteps order={order} />
           <p className="job-next">{nextHint(order)}</p>
-          {order.status === 'OUT_FOR_DELIVERY' && <LiveLocationPill sharing={sharing} />}
+          {sharesLocation(order) && <LiveLocationPill sharing={sharing} toPickup={order.status !== 'OUT_FOR_DELIVERY'} />}
           <div className="jc-quick">
             <a className="qa" href={telHref(customer?.phone)}><span className="qa-ic green"><Phone size={20} /></span>Call</a>
             <a className="qa" href={navHref(customer)} target="_blank" rel="noreferrer"><span className="qa-ic purple"><Navigation size={20} /></span>Navigate</a>

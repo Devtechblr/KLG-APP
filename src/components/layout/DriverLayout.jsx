@@ -12,6 +12,7 @@ import { useSession } from '../../context/SessionContext';
 import { USE_MOCK_DATA } from '../../config';
 
 // Statuses a driver acts on. Orders assigned while the kitchen is still working show as "upcoming".
+const PICKUP_STATUSES = ['PENDING', 'ACCEPTED', 'PREPARING', 'PACKING', 'READY', 'ASSIGNED'];
 export const DRIVER_ACTIVE = ['PENDING', 'ACCEPTED', 'PREPARING', 'PACKING', 'READY', 'ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY'];
 
 const NAV = [
@@ -29,11 +30,16 @@ export default function DriverLayout() {
 
   useEffect(() => { window.scrollTo({ top: 0 }); }, [pathname]);
 
-  // While a delivery is out, share GPS with the backend (admin + customer live tracking).
-  const outOrderId = useMemo(
-    () => db?.orders.find((o) => o.driverId === session.driverId && o.status === 'OUT_FOR_DELIVERY')?.id || null,
-    [db, session.driverId]
-  );
+  // Share GPS with the backend (admin + customer live tracking) from the moment
+  // the driver accepts an order: first riding to the restaurant (toPickup), then
+  // the delivery. An order on the way wins over one still to be picked up.
+  const { outOrderId, toPickup } = useMemo(() => {
+    const mine = (db?.orders || []).filter((o) => o.driverId === session.driverId);
+    const out = mine.find((o) => o.status === 'OUT_FOR_DELIVERY');
+    if (out) return { outOrderId: out.id, toPickup: false };
+    const going = mine.find((o) => o.riderAccepted && !o.offer && PICKUP_STATUSES.includes(o.status));
+    return { outOrderId: going?.id || null, toPickup: !!going };
+  }, [db, session.driverId]);
   const lastSent = useRef(0);
   const [sharing, setSharing] = useState(null); // null | 'native' | 'web' | 'denied'
   useEffect(() => {
@@ -41,7 +47,7 @@ export default function DriverLayout() {
     let cancelled = false;
     let watch = null;
     // Android: native foreground service keeps sending GPS with the screen off.
-    startLiveLocation(outOrderId).then((res) => {
+    startLiveLocation(outOrderId, { toPickup }).then((res) => {
       if (cancelled) return;
       if (res.tracking) { setSharing('native'); return; }
       if (res.reason === 'permission') { setSharing('denied'); return; }
@@ -63,7 +69,7 @@ export default function DriverLayout() {
       if (watch != null) navigator.geolocation.clearWatch(watch);
       stopLiveLocation();
     };
-  }, [outOrderId, actions]);
+  }, [outOrderId, toPickup, actions]);
 
   const activeCount = useMemo(
     () => (db ? db.orders.filter((o) => o.driverId === session.driverId && DRIVER_ACTIVE.includes(o.status)).length : 0),

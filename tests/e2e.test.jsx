@@ -11,7 +11,7 @@ import { resetOrderModes } from '../src/hooks/useOrderModes';
 
 function renderApp(path = '/login') {
   return render(
-    <MemoryRouter initialEntries={[path]}>
+    <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <SessionProvider><DataProvider><App /></DataProvider></SessionProvider>
     </MemoryRouter>
   );
@@ -148,6 +148,101 @@ describe('full delivery: accept -> assign driver -> driver starts -> delivered',
     expect(be.state.orders[0].orderStatus).toBe('OUT_FOR_DELIVERY');
   });
 
+  it('Live tracking button opens the map with the driver live, and follows the driver', async () => {
+    const be = installFakeBackend();
+    be.state.orders.push(makeOrder({
+      n: 1004, orderStatus: 'OUT_FOR_DELIVERY', riderId: 'r1', riderName: 'Ravi Driver', riderAcceptedAt: 'x',
+      deliveryTracking: { latitude: 12.95123, longitude: 77.58456, accuracy: 10, updatedAt: new Date(Date.now() - 20000).toISOString() },
+    }));
+    renderApp();
+    await signIn('desk@klg.test', 'desk-pass');
+    fireEvent.click(await screen.findByRole('button', { name: 'Live tracking Ravi Driver' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Live tracking · KLG-T1004' });
+    expect(within(sheet).getByText(/Ravi Driver live · updated \d+ s ago/)).toBeInTheDocument();
+    // the driver moves; the open sheet re-reads within a few seconds
+    be.state.orders[0].deliveryTracking = { latitude: 12.96, longitude: 77.588, updatedAt: new Date().toISOString() };
+    await waitFor(() => expect(within(sheet).getByTitle('Ravi Driver live location').getAttribute('src'))
+      .toContain(`saddr=${encodeURIComponent('12.9600,77.5880')}`), { timeout: 7000 });
+    expect(within(sheet).getByText(/Ravi Driver live · updated just now/)).toBeInTheDocument();
+  }, 10000);
+
+  it('Live tracking before the driver accepts shows the customer map and says when tracking starts', async () => {
+    const be = installFakeBackend();
+    be.state.orders.push(makeOrder({ n: 1007, orderStatus: 'PREPARING', riderId: 'r1', riderName: 'Ravi Driver' }));
+    renderApp();
+    await signIn('desk@klg.test', 'desk-pass');
+    fireEvent.click(await screen.findByRole('button', { name: 'Live tracking Ravi Driver' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Live tracking · KLG-T1007' });
+    expect(within(sheet).getByText(/Live location starts when Ravi Driver accepts the order/)).toBeInTheDocument();
+    expect(within(sheet).getByTitle('Customer location map')).toBeInTheDocument();
+  });
+
+  it('after accept, the admin sees the driver going to the restaurant', async () => {
+    const be = installFakeBackend();
+    be.state.orders.push(makeOrder({
+      n: 1009, orderStatus: 'PREPARING', riderId: 'r1', riderName: 'Ravi Driver', riderAcceptedAt: 'x',
+      deliveryTracking: { latitude: 12.94, longitude: 77.57, updatedAt: new Date(Date.now() - 15000).toISOString() },
+    }));
+    renderApp();
+    await signIn('desk@klg.test', 'desk-pass');
+    fireEvent.click(await screen.findByRole('button', { name: 'Live tracking Ravi Driver' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Live tracking · KLG-T1009' });
+    expect(within(sheet).getByText(/Ravi Driver live · going to the restaurant · updated \d+ s ago/)).toBeInTheDocument();
+    expect(within(sheet).getByTitle('Ravi Driver live location').getAttribute('src')).toContain(`q=${encodeURIComponent('12.9400,77.5700')}`);
+  });
+
+  it('the driver phone shares GPS from accept, before pickup', async () => {
+    const be = installFakeBackend();
+    be.state.orders.push(makeOrder({ n: 1010, orderStatus: 'PREPARING', riderId: 'r1', riderName: 'Ravi Driver', riderAcceptedAt: 'x' }));
+    const watch = (ok) => { ok({ coords: { latitude: 12.931, longitude: 77.561, accuracy: 8 } }); return 1; };
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { watchPosition: watch, clearWatch: () => {} } });
+    let view;
+    try {
+      view = renderApp();
+      await signIn('ravi@klg.test', 'ravi-pass');
+      await waitFor(() => expect(be.state.orders[0].deliveryTracking).toMatchObject({ latitude: 12.931, longitude: 77.561 }));
+      expect(await screen.findAllByText('Live location shared with the restaurant')).not.toHaveLength(0);
+    } finally {
+      view?.unmount();
+      delete navigator.geolocation;
+    }
+  });
+
+  it('order details shows the live route from the driver to the customer', async () => {
+    const be = installFakeBackend();
+    be.state.orders.push(makeOrder({
+      n: 1008, orderStatus: 'OUT_FOR_DELIVERY', riderId: 'r1', riderName: 'Ravi Driver', riderAcceptedAt: 'x',
+      deliveryTracking: { latitude: 12.95123, longitude: 77.58456, accuracy: 10, updatedAt: new Date(Date.now() - 20000).toISOString() },
+    }));
+    let view = renderApp();
+    await signIn('desk@klg.test', 'desk-pass');
+    await waitFor(() => expect(localStorage.getItem('klg.session')).not.toBeNull());
+    view.unmount();
+    view = renderApp('/admin/delivery-orders/KLG-T1008');
+    const map = await screen.findByTitle('Ravi Driver live location');
+    // route from the driver's position to the customer's pin
+    expect(map.getAttribute('src')).toContain(`saddr=${encodeURIComponent('12.9512,77.5846')}`);
+    expect(map.getAttribute('src')).toContain(`daddr=${encodeURIComponent('12.9700,77.5900')}`);
+  });
+
+  it('says when the driver phone stopped sending location, or has not sent any yet', async () => {
+    const be = installFakeBackend();
+    be.state.orders.push(makeOrder({
+      n: 1005, orderStatus: 'OUT_FOR_DELIVERY', riderId: 'r1', riderName: 'Ravi Driver', riderAcceptedAt: 'x',
+      deliveryTracking: { latitude: 12.95, longitude: 77.58, updatedAt: new Date(Date.now() - 6 * 60000).toISOString() },
+    }));
+    be.state.orders.push(makeOrder({ n: 1006, orderStatus: 'OUT_FOR_DELIVERY', riderId: 'r2', riderName: 'Sita Driver', riderAcceptedAt: 'x' }));
+    let view = renderApp();
+    await signIn('desk@klg.test', 'desk-pass');
+    await waitFor(() => expect(localStorage.getItem('klg.session')).not.toBeNull());
+    view.unmount();
+    view = renderApp('/admin/delivery-orders/KLG-T1005');
+    expect(await screen.findByText(/stopped sending location · last seen 6 min ago/)).toBeInTheDocument();
+    view.unmount();
+    renderApp('/admin/delivery-orders/KLG-T1006');
+    expect(await screen.findByText(/Waiting for Sita Driver's location/)).toBeInTheDocument();
+  });
+
   it('a ready parcel without a driver opens Assign Driver', async () => {
     const be = installFakeBackend();
     be.state.orders.push(makeOrder({ n: 1003, orderStatus: 'PACKING' }));
@@ -215,8 +310,10 @@ describe('driver rules from the backend are shown to the driver', () => {
 });
 
 describe('drivers management', () => {
-  it('admin adds a driver who can then sign in', async () => {
+  it('admin adds a driver without an email, even when another driver already has none', async () => {
     const be = installFakeBackend();
+    // like the live DB: one driver already saved with no email (unique email index)
+    be.state.riders.push({ _id: 'r9', name: 'Old No-Mail', phone: '9000000099', password: 'x', status: 'OFFLINE', vehicleNumber: '', createdAt: new Date().toISOString() });
     const view = renderApp();
     await signIn('desk@klg.test', 'desk-pass');
     await waitFor(() => expect(localStorage.getItem('klg.session')).not.toBeNull());
@@ -224,12 +321,27 @@ describe('drivers management', () => {
     renderApp('/admin/drivers'); // session persists across app restarts
     expect(await screen.findByText('Ravi Driver')).toBeInTheDocument();
     fireEvent.click((await screen.findAllByRole('button', { name: /Add/ }))[0]);
+    expect(screen.queryByText(/Email/)).toBeNull(); // no email field when adding a driver
+    expect(screen.queryByPlaceholderText('driver@example.com')).toBeNull();
     fireEvent.change(screen.getByPlaceholderText('e.g. Ramesh Kumar'), { target: { value: 'Kiran New' } });
     fireEvent.change(screen.getByPlaceholderText('10-digit number'), { target: { value: '9000000009' } });
     fireEvent.change(screen.getByPlaceholderText('At least 6 characters'), { target: { value: 'kiran-pass' } });
     fireEvent.change(screen.getByPlaceholderText('KA-05-AB-1234'), { target: { value: 'ka03ef9999' } });
     click('Add driver');
     await waitFor(() => expect(be.state.riders.at(-1)).toMatchObject({ name: 'Kiran New', phone: '9000000009', password: 'kiran-pass', vehicleNumber: 'KA03EF9999' }));
+    // hidden unique email from the mobile number, so the unique email index never clashes
+    expect(be.state.riders.at(-1).email).toBe('9000000009@driver.klg.invalid');
+    expect(screen.queryByText('Driver added')).toBeTruthy();
+    expect(screen.queryByText(/driver\.klg\.invalid/)).toBeNull(); // never shown
+
+    // a second new driver works too
+    fireEvent.click((await screen.findAllByRole('button', { name: /Add/ }))[0]);
+    fireEvent.change(screen.getByPlaceholderText('e.g. Ramesh Kumar'), { target: { value: 'Meena New' } });
+    fireEvent.change(screen.getByPlaceholderText('10-digit number'), { target: { value: '9000000010' } });
+    fireEvent.change(screen.getByPlaceholderText('At least 6 characters'), { target: { value: 'meena-pass' } });
+    fireEvent.change(screen.getByPlaceholderText('KA-05-AB-1234'), { target: { value: 'ka03ef1111' } });
+    click('Add driver');
+    await waitFor(() => expect(be.state.riders.at(-1)).toMatchObject({ name: 'Meena New', email: '9000000010@driver.klg.invalid' }));
   });
 });
 
@@ -320,7 +432,7 @@ describe('menu items on / off (top bar, no PIN)', () => {
     expect(screen.queryByLabelText('Staff PIN')).toBeNull();
     expect(dosa).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Lemon Tea' })).not.toBeChecked();
-    expect(screen.getByText(/1 OFF/)).toBeInTheDocument();
+    expect(screen.getByText(/1 hidden/)).toBeInTheDocument();
 
     fireEvent.click(dosa);
     await waitFor(() => expect(be.state.menuItems.find((i) => i.name === 'Dosa').isAvailable).toBe(false));
@@ -415,6 +527,34 @@ describe('Menu Items page (add + hide)', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Add item' }));
     expect(await within(sheet).findByText(/cannot add menu items/)).toBeInTheDocument();
     expect(be.state.menuItems.some((i) => i.name === 'Vada')).toBe(false);
+  });
+
+  it('edits an existing item: the form opens with its current values and saves the parcel amount', async () => {
+    const be = installFakeBackend();
+    await openPage('owner@klg.test', 'owner-pass');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Dosa' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Edit Dosa' });
+    expect(await within(sheet).findByLabelText('Price')).toHaveValue('50');
+    expect(within(sheet).getByLabelText('Delivery price')).toHaveValue('60');
+    expect(within(sheet).getByLabelText('Parcel amount')).toHaveValue('');
+    fireEvent.change(within(sheet).getByLabelText('Parcel amount'), { target: { value: '8' } });
+    fireEvent.change(within(sheet).getByLabelText('Price'), { target: { value: '55' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(be.state.menuItems.find((i) => i.id === 'm2').parcelCharge).toBe(8));
+    expect(be.state.menuItems.find((i) => i.id === 'm2')).toMatchObject({ name: 'Dosa', price: 55, deliveryPrice: 60, isAvailable: true });
+    const put = be.state.calls.find((c) => c.method === 'PUT');
+    expect(put.path).toBe('/admin/menu/m2');
+    expect(put.body.isBestseller).toBe('true'); // kept, not reset
+    expect(await screen.findByText('Dosa saved')).toBeInTheDocument();
+  });
+
+  it('a Delivery login that cannot edit items gets a clear message', async () => {
+    installFakeBackend();
+    await openPage('desk@klg.test', 'desk-pass');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Coffee' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Edit Coffee' });
+    expect(await within(sheet).findByText(/cannot edit menu items/)).toBeInTheDocument();
   });
 });
 

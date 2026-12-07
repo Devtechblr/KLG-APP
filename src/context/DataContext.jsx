@@ -104,6 +104,8 @@ export function DataProvider({ children }) {
     return {
       refresh: async () => { setLoading(true); try { await load(true); toast('Updated'); } catch (e) { toast(friendlyError(e), 'danger'); } setLoading(false); },
       reset: async () => { await load(); },
+      // Quiet re-read (no spinner, no toast): the live tracking map uses it every few seconds.
+      reloadQuiet: () => load(true).catch(() => { /* next poll */ }),
       setStatus: async (orderId, status, note) => {
         const order = orderOf(orderId);
         try {

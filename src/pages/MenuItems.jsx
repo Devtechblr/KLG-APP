@@ -12,10 +12,20 @@ import { useUi } from '../context/DataContext';
 const BLANK = { name: '', category: '', price: '', deliveryPrice: '', parcelCharge: '', prepTime: '15', description: '', isVeg: true, isAvailable: true };
 
 const addError = (e) => (e.status === 403 ? 'Your login cannot add menu items. Ask an Admin or Super Admin.' : itemsError(e));
+const editError = (e) => (e.status === 403 ? 'Your login cannot edit menu items. Ask an Admin or Super Admin.' : itemsError(e));
 
-export function MenuItemForm({ categories, onSaved, onCancel }) {
+const str = (v) => (v === undefined || v === null ? '' : String(v));
+const fromItem = (i) => ({
+  name: str(i.name), category: str(i.category), price: str(i.price), deliveryPrice: str(i.deliveryPrice),
+  parcelCharge: i.parcelCharge ? String(i.parcelCharge) : '', prepTime: str(i.prepTime ?? 15),
+  description: str(i.description), isVeg: i.isVeg !== false, isAvailable: i.isAvailable !== false,
+});
+
+// item = full menu item to edit; without it the form adds a new item.
+export function MenuItemForm({ categories, item, onSaved, onCancel }) {
   const { toast } = useUi();
-  const [f, setF] = useState({ ...BLANK, category: categories[0]?.slug || '' });
+  const editing = !!item;
+  const [f, setF] = useState(() => (item ? fromItem(item) : { ...BLANK, category: categories[0]?.slug || '' }));
   const [photo, setPhoto] = useState(null);
   const [preview, setPreview] = useState('');
   const [touched, setTouched] = useState(false);
@@ -52,29 +62,33 @@ export function MenuItemForm({ categories, onSaved, onCancel }) {
     if (!valid || saving) return;
     setSaving(true);
     setError('');
+    const fields = {
+      name: f.name.trim(),
+      description: f.description.trim(),
+      category: f.category,
+      subcategory: item?.subcategory || '',
+      price,
+      deliveryPrice: dPrice,
+      parcelCharge: parcel,
+      prepTime: prep,
+      isVeg: f.isVeg,
+      isAvailable: f.isAvailable,
+      isBestseller: !!item?.isBestseller,
+    };
+    const done = editing ? 'saved' : 'added';
     try {
-      const saved = await apiService.actions.createMenuItem({
-        name: f.name.trim(),
-        description: f.description.trim(),
-        category: f.category,
-        subcategory: '',
-        price,
-        deliveryPrice: dPrice,
-        parcelCharge: parcel,
-        prepTime: prep,
-        isVeg: f.isVeg,
-        isAvailable: f.isAvailable,
-        isBestseller: false,
-      }, photo);
+      const saved = editing
+        ? await apiService.actions.updateMenuItem(item._id || item.id, fields, photo)
+        : await apiService.actions.createMenuItem(fields, photo);
       // Parcel amount is per product. A server without the field drops it silently.
       if (parcel > 0 && saved && saved.parcelCharge === undefined) {
-        toast(`${f.name.trim()} added, but the server did not save the parcel amount. It needs the KLG server update.`, 'danger');
+        toast(`${fields.name} ${done}, but the server did not save the parcel amount. It needs the KLG server update.`, 'danger');
       } else {
-        toast(`${f.name.trim()} added`, 'success');
+        toast(`${fields.name} ${done}`, 'success');
       }
       onSaved();
     } catch (err) {
-      setError(addError(err));
+      setError(editing ? editError(err) : addError(err));
       setSaving(false);
     }
   };
@@ -86,6 +100,11 @@ export function MenuItemForm({ categories, onSaved, onCancel }) {
           <div className="photo-preview">
             <img src={preview} alt="Item photo" />
             <button type="button" className="icon-btn" onClick={() => setPhoto(null)} aria-label="Remove photo"><X size={16} /></button>
+          </div>
+        ) : item?.imageUrl ? (
+          <div className="photo-preview">
+            <img src={item.imageUrl} alt="Item photo" />
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => fileRef.current?.click()}>Change photo</button>
           </div>
         ) : (
           <button type="button" className="photo-empty" onClick={() => fileRef.current?.click()}>
@@ -120,7 +139,6 @@ export function MenuItemForm({ categories, onSaved, onCancel }) {
         <label className="field"><span>Parcel amount</span>
           <div className="prefix-input"><b>₹</b><input value={f.parcelCharge} onChange={money('parcelCharge')} inputMode="decimal" placeholder="0" aria-label="Parcel amount" /></div>
           {touched && !ok.parcelCharge && <em className="err">Enter a valid amount</em>}
-          <small className="muted">Packing charge for 1 of this item</small>
         </label>
         <label className="field"><span>Prep time (min)</span>
           <input value={f.prepTime} onChange={(e) => setF({ ...f, prepTime: e.target.value.replace(/\D/g, '').slice(0, 3) })} inputMode="numeric" aria-label="Preparation time" />
@@ -143,7 +161,9 @@ export function MenuItemForm({ categories, onSaved, onCancel }) {
       {error && <p className="err" role="alert">{error}</p>}
       <div className="form-actions">
         <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={saving}>Cancel</button>
-        <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Adding…' : 'Add item'}</button>
+        <button type="submit" className="btn btn-primary" disabled={saving}>
+          {editing ? (saving ? 'Saving…' : 'Save changes') : (saving ? 'Adding…' : 'Add item')}
+        </button>
       </div>
     </form>
   );
@@ -153,17 +173,42 @@ export default function MenuItems() {
   const [adding, setAdding] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [categories, setCategories] = useState([]);
+  // editing: null | { name, item?: full item, error?: string }
+  const [editing, setEditing] = useState(null);
+
+  const startEdit = async (row) => {
+    setEditing({ name: row.name });
+    try {
+      const item = await apiService.actions.menuItemDetails(row.id);
+      setEditing((e) => (e && e.name === row.name ? { name: row.name, item } : e));
+    } catch (err) {
+      setEditing((e) => (e && e.name === row.name ? { name: row.name, error: editError(err) } : e));
+    }
+  };
 
   return (
     <div className="page">
       <PageHeader
         title="Menu Items"
-        subtitle="Add items · switch OFF to hide from customers"
         actions={<button className="btn btn-primary btn-sm" onClick={() => setAdding(true)}><Plus size={16} /> Add item</button>}
       />
       <div className="card menu-items-card">
-        <ItemList reloadKey={reloadKey} onLoad={(d) => setCategories(d.categories || [])} />
+        <ItemList reloadKey={reloadKey} onLoad={(d) => setCategories(d.categories || [])} onEdit={startEdit} />
       </div>
+
+      <BottomSheet open={!!editing} onClose={() => setEditing(null)} title={editing ? `Edit ${editing.name}` : 'Edit item'} tall>
+        {editing && !editing.item && !editing.error && <p className="muted small edit-loading">Loading item…</p>}
+        {editing?.error && <p className="err" role="alert">{editing.error}</p>}
+        {editing?.item && (
+          <MenuItemForm
+            key={editing.item._id || editing.item.id}
+            categories={categories}
+            item={editing.item}
+            onCancel={() => setEditing(null)}
+            onSaved={() => { setEditing(null); setReloadKey((k) => k + 1); }}
+          />
+        )}
+      </BottomSheet>
 
       <BottomSheet open={adding} onClose={() => setAdding(false)} title="Add menu item" tall>
         {adding && (

@@ -34,7 +34,7 @@ export default function DriverHistory() {
 
   return (
     <div className="page">
-      <PageHeader title="History" subtitle="Your completed deliveries" />
+      <PageHeader title="History" />
       <div className="segmented">
         {RANGES.map((r) => (
           <button key={r.key} className={range === r.key ? 'is-active' : ''} onClick={() => setRange(r.key)}>{r.label}</button>

@@ -284,3 +284,9 @@
 .incoming-btn:disabled { opacity: .6; }
 @keyframes incoming-bounce { 50% { transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .incoming-ring::before, .incoming-ring::after, .incoming-btn.accept span { animation: none; } }
+/* Admin: driver live map (DriverLiveMap) */
+.live-map .live-pill { display: flex; }
+.live-map-frame { margin-top: 0; height: 260px; }
+.btn-live { margin: 10px 0 0; background: #DCFCE7; color: #15803D; border: 1px solid rgba(22, 163, 74, .35); font-weight: 700; gap: 8px; }
+.btn-live .live-dot, .btn-soft .live-dot { flex: none; }
+.live-map-frame.big { height: 60vh; min-height: 320px; }

@@ -3,7 +3,7 @@ import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, MapPin, Navigation, Phone, Store, X, ChefHat } from 'lucide-react';
 import SwipeButton from '../../components/mobile/SwipeButton';
 import EmptyState from '../../components/mobile/EmptyState';
-import { driverStep, driverWaitText, needsCash, shortId, useDriverAdvance, useDriverDecline, JobSteps, nextHint, LiveLocationPill } from '../../components/mobile/DriverDeliveryCard';
+import { driverStep, driverWaitText, needsCash, shortId, useDriverAdvance, useDriverDecline, JobSteps, nextHint, LiveLocationPill, sharesLocation } from '../../components/mobile/DriverDeliveryCard';
 import { useData } from '../../context/DataContext';
 import { stopRing } from '../../services/native/notifications';
 import { fmtTime, inr, inr2, navHref, telHref } from '../../utils/format';
@@ -58,7 +58,7 @@ export default function DriverOrder() {
         <section className="card section">
           <JobSteps order={order} />
           <p className="job-next">{nextHint(order)}</p>
-          {order.status === 'OUT_FOR_DELIVERY' && <LiveLocationPill sharing={sharing} />}
+          {sharesLocation(order) && <LiveLocationPill sharing={sharing} toPickup={order.status !== 'OUT_FOR_DELIVERY'} />}
         </section>
       )}
 

@@ -28,7 +28,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Driver live location while an order is OUT_FOR_DELIVERY.
+ * Driver live location from the moment the driver accepts an order.
+ * Before pickup (toPickup) the driver is riding to the restaurant: a 400 then
+ * means the server does not take GPS before pickup yet, so keep going (it is
+ * stopped by the app when the order changes, and by itself after 2 hours).
  * Runs as a foreground service so GPS keeps flowing to
  * POST /rider/orders/:orderId/location with the screen off; the customer's
  * order-tracking page (order.krishnaleelagrand.com) shows it on its map.
@@ -45,11 +48,15 @@ public class LocationService extends Service implements LocationListener {
     private String url;
     private String token;
     private String orderId;
+    private boolean toPickup;
+    private long startedAt;
+    private static final long PICKUP_MAX_MS = 2 * 60 * 60 * 1000L;
     private long lastSent = 0;
 
-    static void start(Context ctx, String endpoint, String token, String orderId) {
+    static void start(Context ctx, String endpoint, String token, String orderId, boolean toPickup) {
         Intent i = new Intent(ctx, LocationService.class)
-                .putExtra("endpoint", endpoint).putExtra("token", token).putExtra("orderId", orderId);
+                .putExtra("endpoint", endpoint).putExtra("token", token).putExtra("orderId", orderId)
+                .putExtra("toPickup", toPickup);
         ContextCompat.startForegroundService(ctx, i);
     }
 
@@ -68,6 +75,8 @@ public class LocationService extends Service implements LocationListener {
         url = intent.getStringExtra("endpoint");
         token = intent.getStringExtra("token");
         orderId = intent.getStringExtra("orderId");
+        toPickup = intent.getBooleanExtra("toPickup", false);
+        startedAt = System.currentTimeMillis();
         if (url == null || token == null || orderId == null) { stopSelf(); return START_NOT_STICKY; }
 
         Notification n = notification();
@@ -103,8 +112,8 @@ public class LocationService extends Service implements LocationListener {
         PendingIntent pi = PendingIntent.getActivity(this, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-                .setContentTitle("Delivering order " + orderId)
-                .setContentText("Your live location is shared with the customer")
+                .setContentTitle(toPickup ? "Going to pick up order " + orderId : "Delivering order " + orderId)
+                .setContentText(toPickup ? "Your live location is shared with the restaurant" : "Your live location is shared with the customer")
                 .setOngoing(true)
                 .setContentIntent(pi)
                 .build();
@@ -114,10 +123,12 @@ public class LocationService extends Service implements LocationListener {
     public void onLocationChanged(@NonNull Location loc) {
         long now = System.currentTimeMillis();
         if (now - lastSent < MIN_INTERVAL_MS - 500) return;
+        if (toPickup && now - startedAt > PICKUP_MAX_MS) { stopSelf(); return; }
         lastSent = now;
         final String body = String.format(Locale.US, "{\"latitude\":%.7f,\"longitude\":%.7f,\"accuracy\":%.1f}",
                 loc.getLatitude(), loc.getLongitude(), loc.hasAccuracy() ? loc.getAccuracy() : 0f);
         final String target = url, auth = token;
+        final boolean pickup = toPickup;
         net.execute(() -> {
             HttpURLConnection c = null;
             try {
@@ -131,7 +142,8 @@ public class LocationService extends Service implements LocationListener {
                 try (OutputStream os = c.getOutputStream()) { os.write(body.getBytes(StandardCharsets.UTF_8)); }
                 int code = c.getResponseCode();
                 // 400: no longer OUT_FOR_DELIVERY, 401/403: not this driver, 404: gone.
-                if (code == 400 || code == 401 || code == 403 || code == 404) stopSelf();
+                // Before pickup a 400 only means the server does not take GPS yet: keep going.
+                if ((code == 400 && !pickup) || code == 401 || code == 403 || code == 404) stopSelf();
             } catch (Exception ignored) {
                 // offline for a moment: next fix retries
             } finally {

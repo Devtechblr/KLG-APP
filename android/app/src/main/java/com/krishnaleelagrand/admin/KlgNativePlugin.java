@@ -220,7 +220,7 @@ public class KlgNativePlugin extends Plugin {
         String orderId = call.getString("orderId");
         JSObject r = new JSObject();
         try {
-            LocationService.start(getContext(), endpoint, token, orderId);
+            LocationService.start(getContext(), endpoint, token, orderId, Boolean.TRUE.equals(call.getBoolean("toPickup", false)));
             r.put("tracking", true);
         } catch (Exception e) {
             r.put("tracking", false);

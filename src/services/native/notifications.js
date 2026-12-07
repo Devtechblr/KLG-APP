@@ -8,10 +8,10 @@
 //   pushes DRIVER_OFFER only to the drivers an order is offered/assigned to (rings with the app
 //   closed) and DRIVER_OFFER_CLOSED when it is taken, reassigned or cancelled. While the app is
 //   alive, each poll is also compared with the previous one (same order key, so one ring).
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
+import { KlgNative } from './klgNative';
 import { API_BASE_URL } from '../../config';
 
-const KlgNative = registerPlugin('KlgNative');
 const native = () => Capacitor.isNativePlatform();
 let adminPushOn = false;
 

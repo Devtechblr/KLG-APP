@@ -2,7 +2,7 @@
 // same switch as the admin website's Food Items page). Opened from the
 // top bar; no PIN — the order desk asked for plain toggle switches.
 import { useEffect, useMemo, useState } from 'react';
-import { RefreshCw, Utensils, UtensilsCrossed } from 'lucide-react';
+import { Pencil, RefreshCw, Utensils, UtensilsCrossed } from 'lucide-react';
 import BottomSheet from './BottomSheet';
 import SearchBar from './SearchBar';
 import { apiService } from '../../services/api/apiService';
@@ -17,7 +17,7 @@ export const itemsError = (e) => {
 
 // Also used by the Menu Items page; bump reloadKey to fetch the list again
 // (e.g. after adding an item). onLoad hands the categories to the parent.
-export function ItemList({ reloadKey = 0, onLoad }) {
+export function ItemList({ reloadKey = 0, onLoad, onEdit }) {
   const { toast } = useUi();
   const [data, setData] = useState(null); // { items, categories }
   const [error, setError] = useState('');
@@ -71,7 +71,7 @@ export function ItemList({ reloadKey = 0, onLoad }) {
       <div className="staff-head">
         <div>
           <strong>Menu items</strong>
-          <small className="muted">ON = customers can order it. OFF = hidden for all customers.{offCount ? ` ${offCount} OFF.` : ''}</small>
+          <small className="muted">{items.length} items{offCount ? ` · ${offCount} hidden` : ''}</small>
         </div>
         <select className="select" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
           <option value="">All categories</option>
@@ -91,7 +91,7 @@ export function ItemList({ reloadKey = 0, onLoad }) {
                   : <span className="staff-noimg"><Utensils size={18} /></span>}
                 <span className="grow">
                   <strong>{item.name}</strong>
-                  <small className={item.isAvailable ? 'is-on' : ''}>{item.isAvailable ? 'ON' : 'OFF · hidden from customers'}</small>
+                  <small className={item.isAvailable ? 'is-on' : ''}>{item.isAvailable ? 'Showing' : 'Hidden'}</small>
                 </span>
                 <input
                   type="checkbox"
@@ -102,6 +102,11 @@ export function ItemList({ reloadKey = 0, onLoad }) {
                 />
                 <span className="switch-track" />
               </label>
+              {onEdit && (
+                <button type="button" className="icon-btn staff-edit" onClick={() => onEdit(item)} aria-label={`Edit ${item.name}`}>
+                  <Pencil size={17} />
+                </button>
+              )}
             </li>
           ))}
         </ul>

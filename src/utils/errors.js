@@ -26,7 +26,7 @@ export function friendlyError(e, status = e?.status) {
   const m = messageOf(e).trim();
 
   if (/E11000|duplicate key/i.test(m)) {
-    if (/email/i.test(m)) return /email:\s*(""|null)/i.test(m) ? 'Please enter an email for this driver.' : 'A driver with this email already exists.';
+    if (/email/i.test(m)) return /email:\s*(""|null)/i.test(m) ? 'The server could not add another driver without an email. It needs the KLG server update.' : 'A driver with this email already exists.';
     if (/phone/i.test(m)) return 'A driver with this phone number already exists.';
     return 'This already exists.';
   }

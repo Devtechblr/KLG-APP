@@ -49,7 +49,6 @@ export default function OrderModeSwitches({ compact = false, only = null }) {
           <span className="switch-track" /><span className="switch-text">{label}: <b>{busy === mode ? '…' : modes[mode] ? 'ON' : 'OFF'}</b></span>
         </label>
       ))}
-      <p className="muted small">Same switches as the KLG admin website. Turning one off stops customers placing new orders of that type right away. Opening times are set on the website.</p>
     </>
   );
 }

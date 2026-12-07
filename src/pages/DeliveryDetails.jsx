@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import StatusBadge from '../components/mobile/StatusBadge';
 import AssignDriverSheet from '../components/mobile/AssignDriverSheet';
+import DriverLiveMap, { LiveTrackingButton, canTrack } from '../components/mobile/DriverLiveMap';
 import FilterSheet from '../components/mobile/FilterSheet';
 import LoadingSkeleton from '../components/mobile/LoadingSkeleton';
 import EmptyState from '../components/mobile/EmptyState';
@@ -137,10 +138,11 @@ export default function DeliveryDetails() {
         ) : (
           <p className="muted">{cancelled ? 'No driver – order cancelled.' : order.status === 'PENDING' ? 'Accept the order to assign a driver.' : handoff?.text || 'No driver assigned yet.'}</p>
         )}
-        {order.tracking && order.status === 'OUT_FOR_DELIVERY' && (
-          <a className="btn btn-ghost btn-block mt" href={mapsHref(`${order.tracking.latitude},${order.tracking.longitude}`)} target="_blank" rel="noreferrer">
-            <Navigation size={16} /> Driver location · {fmtTime(order.tracking.updatedAt)}
-          </a>
+        {canTrack(order, driver) && (
+          <LiveTrackingButton order={order} customer={customer} driver={driver} className="btn btn-live btn-block mt" />
+        )}
+        {order.status === 'OUT_FOR_DELIVERY' && (
+          <div className="mt"><DriverLiveMap order={order} customer={customer} driver={driver} /></div>
         )}
         {canAssign(order.status) && (
           <button className={`btn ${driver ? 'btn-ghost' : 'btn-soft'} btn-block mt`} onClick={() => setAssignOpen(true)}>

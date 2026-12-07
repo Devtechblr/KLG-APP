@@ -55,7 +55,7 @@ export default function DriverPerformance() {
 
   return (
     <div className="page">
-      <PageHeader title="Driver Performance" subtitle="Deliveries and distance covered per driver — today, this week, this month and lifetime" />
+      <PageHeader title="Driver Performance" />
 
       <div className="stat-grid">
         <StatCard icon={PackageCheck} label="Today's Deliveries" value={data.today.rides} tone="orange" />

@@ -1,22 +1,24 @@
-// Driver live location while an order is out for delivery.
+// Driver live location from the moment the driver accepts an order (toPickup:
+// riding to the restaurant) until it is delivered.
 // Android: a native foreground service keeps posting GPS even with the screen off
 // (LocationService.java). Web / fallback: navigator.geolocation while the page is open.
 // The customer's tracking page on order.krishnaleelagrand.com shows it on a live map.
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
+import { KlgNative } from './klgNative';
 import { API_BASE_URL } from '../../config';
 
-const KlgNative = registerPlugin('KlgNative');
 
 function token() {
   try { return JSON.parse(localStorage.getItem('klg.session'))?.token || null; } catch { return null; }
 }
 
 /** Returns { tracking: boolean, reason?: string, native: boolean }. */
-export async function startLiveLocation(orderId) {
+export async function startLiveLocation(orderId, { toPickup = false } = {}) {
   if (!Capacitor.isNativePlatform()) return { tracking: false, native: false };
   try {
     const res = await KlgNative.startTracking({
       orderId,
+      toPickup,
       token: token(),
       endpoint: `${API_BASE_URL}/rider/orders/${encodeURIComponent(orderId)}/location`,
     });

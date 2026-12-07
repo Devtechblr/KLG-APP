@@ -35,12 +35,11 @@ function PrinterSettings() {
   };
 
   if (!canUseBluetooth()) {
-    return <p className="muted small">Bluetooth printers work in the Android app. In the browser, the printer icon opens the print dialog.</p>;
+    return <p className="muted small">Available in the Android app.</p>;
   }
   return (
     <>
       <div className="kv"><span>Printer</span><b>{printer?.name || 'Not set'}</b></div>
-      <p className="muted small">Turn the printer on and pair it once in Android Settings → Bluetooth, then pick it here.</p>
       <button className="btn btn-ghost btn-block mt" onClick={scan} disabled={!!busy}><Bluetooth size={16} /> {busy === 'scan' ? 'Looking…' : printer ? 'Change printer' : 'Choose printer'}</button>
       {devices && (
         <ul className="printer-list">
@@ -82,19 +81,18 @@ function LiveSettings() {
   };
 
   const pushText = !push ? 'Checking…'
-    : push.enabled ? 'On – this phone rings for every new delivery order, even when the app is closed.'
-    : push.reason === 'web' ? 'Push alerts work in the Android app. In the browser you get alerts only while this tab is open.'
+    : push.enabled ? 'On'
+    : push.reason === 'web' ? 'Only in the Android app'
     : `Off – ${alertsError(push.reason)}`;
 
   return (
     <div className="page">
-      <PageHeader title="Settings" subtitle="Account, alerts and connection" />
+      <PageHeader title="Settings" />
 
       <Section icon={UserCircle2} title="Profile" desc="Your KLG account" defaultOpen>
         <div className="kv"><span>Name</span><b>{session?.name}</b></div>
         {session?.email && <div className="kv"><span>Email</span><b>{session.email}</b></div>}
         <div className="kv"><span>Role</span><b>{session?.adminRole}</b></div>
-        <p className="muted small">Change your password or add admins on the KLG admin website.</p>
       </Section>
 
       <Section icon={Store} title="Ordering" desc="Turn Delivery orders on or off" defaultOpen>
@@ -120,7 +118,6 @@ function LiveSettings() {
         <div className="kv"><span>Data source</span><b>KLG production API</b></div>
         <div className="kv"><span>Server</span><b className="small">{API_BASE_URL.replace(/^https?:\/\//, '')}</b></div>
         <div className="kv"><span>Auto refresh</span><b>every {Math.round(POLL_MS / 1000)} s</b></div>
-        <p className="muted small">Menu, store hours and staff accounts are managed on the KLG admin website.</p>
       </Section>
     </div>
   );
@@ -162,7 +159,7 @@ function DemoSettings() {
 
   return (
     <div className="page">
-      <PageHeader title="Settings" subtitle="Profile, notifications and demo data" />
+      <PageHeader title="Settings" />
 
       <Section icon={Store} title="Restaurant details" desc="Name and contact shown on receipts" defaultOpen>
         <form className="form" onSubmit={save}>
@@ -176,7 +173,6 @@ function DemoSettings() {
       <Section icon={UserCircle2} title="Profile" desc="Your admin account">
         <div className="kv"><span>Name</span><b>{db.adminUsers[0].name}</b></div>
         <div className="kv"><span>Role</span><b>{db.adminUsers[0].role}</b></div>
-        <p className="muted small">Password changes are handled by the existing sign-in system.</p>
       </Section>
 
       <Section icon={Bell} title="Notifications" desc="Delivery order alerts">
@@ -194,7 +190,6 @@ function DemoSettings() {
             <li key={u.id}><span className="grow"><strong>{u.name}</strong><small className="muted">{u.email}</small></span><span className="tag">{u.role}</span></li>
           ))}
         </ul>
-        <p className="muted small">Adding admins uses the existing sign-up flow.</p>
       </Section>
 
       <Section icon={Cog} title="Application" desc="Data source and demo tools">

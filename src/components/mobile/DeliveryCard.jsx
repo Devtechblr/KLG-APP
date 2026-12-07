@@ -4,6 +4,7 @@ import StatusBadge from './StatusBadge';
 import { fmtTime, inr, inr2, navHref, telHref } from '../../utils/format';
 import { NEXT_STEP, canAssign, canCancel, needsDriverFor, driverHandoff, autoAcceptCountdown } from '../../utils/status';
 import useOrderActions from './useOrderActions';
+import { LiveTrackingButton, canTrack } from './DriverLiveMap';
 
 export default function DeliveryCard({ order, customer, driver, onView, onAssign }) {
   const [showItems, setShowItems] = useState(false);
@@ -82,6 +83,10 @@ export default function DeliveryCard({ order, customer, driver, onView, onAssign
             <button className="btn btn-ghost btn-sm" onClick={onAssign}><Repeat size={14} /> Change</button>
           )}
         </div>
+      )}
+
+      {canTrack(order, driver) && (
+        <LiveTrackingButton order={order} customer={customer} driver={driver} className="btn btn-live btn-block" />
       )}
 
       <footer className="dc-actions">

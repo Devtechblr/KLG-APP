@@ -67,7 +67,7 @@ export function createBackend() {
     categories: [{ slug: 'south-indian', name: 'South Indian' }, { slug: 'beverages', name: 'Beverages' }],
     menuItems: [
       { id: 'm1', name: 'Coffee', category: 'beverages', imageUrl: '', isAvailable: true },
-      { id: 'm2', name: 'Dosa', category: 'south-indian', imageUrl: '', isAvailable: true },
+      { id: 'm2', name: 'Dosa', category: 'south-indian', imageUrl: '', isAvailable: true, price: 50, deliveryPrice: 60, prepTime: 15, isVeg: true, isBestseller: true },
       { id: 'm3', name: 'Lemon Tea', category: 'beverages', imageUrl: '', isAvailable: false },
     ],
     settings: { deliveryHours: { enabled: true, from: '07:00', to: '22:30' }, pickupHours: { enabled: true, from: '07:00', to: '22:30' } },
@@ -154,6 +154,24 @@ export function createBackend() {
         state.menuItems.push(item);
         return ok({ data: { ...item, _id: item.id } }, 201);
       }
+      // menuController.getAllMenuItems / updateMenuItem: the website's Food Items list + Edit
+      if ((method === 'GET' && path === '/admin/menu') || (method === 'PUT' && path.startsWith('/admin/menu/'))) {
+        const role = state.admins.find((a) => a._id === auth.id)?.role;
+        if (!['Super Admin', 'Admin'].includes(role)) return fail(403, 'Forbidden: insufficient role');
+        if (method === 'GET') return ok({ success: true, data: state.menuItems.map((i) => ({ ...i, _id: i.id })) });
+        const item = state.menuItems.find((i) => path === `/admin/menu/${i.id}`);
+        if (!item) return fail(404, 'Menu item not found');
+        const num = (k) => (body[k] !== undefined && body[k] !== '' ? Number(body[k]) : item[k]);
+        Object.assign(item, {
+          name: body.name ?? item.name, category: body.category ?? item.category, description: body.description ?? item.description,
+          price: num('price'), deliveryPrice: num('deliveryPrice'), prepTime: num('prepTime'),
+          ...(state.noParcelField ? {} : { parcelCharge: num('parcelCharge') }),
+          isVeg: body.isVeg !== undefined ? body.isVeg !== 'false' : item.isVeg,
+          isAvailable: body.isAvailable !== undefined ? body.isAvailable !== 'false' : item.isAvailable,
+          ...(body.image ? { imageUrl: 'https://example.test/item.webp' } : {}),
+        });
+        return ok({ success: true, data: { ...item, _id: item.id } });
+      }
       if (path === '/admin/order-modes' && !state.oldServer) {
         const role = state.admins.find((a) => a._id === auth.id)?.role;
         if (!['Super Admin', 'Admin', 'Delivery'].includes(role)) return fail(403, 'Forbidden: insufficient role');
@@ -184,6 +202,9 @@ export function createBackend() {
         if (!body.name) return fail(400, 'Rider Name is required');
         if (phone.length !== 10) return fail(400, 'Phone number must be exactly 10 digits.');
         if (state.riders.some((r) => r.phone === phone)) return fail(400, 'A rider with this phone number already exists.');
+        // Live DB: unique (non-sparse) email_1 index; a missing email counts as null, so only one rider may have none.
+        const key = body.email || null;
+        if (state.riders.some((r) => (r.email || null) === key)) return fail(500, `E11000 duplicate key error collection: klg-prod.riders index: email_1 dup key: { email: ${key === null ? 'null' : JSON.stringify(key)} }`);
         const r = { _id: `r${state.riders.length + 1}`, name: body.name, email: body.email || '', phone, password: body.password || 'random', status: body.status || 'AVAILABLE', vehicleNumber: body.vehicleNumber || '', createdAt: now() };
         state.riders.push(r);
         return ok({ data: publicRider(r) }, 201);
@@ -312,7 +333,12 @@ export function createBackend() {
           return ok({ order: o });
         }
         if (act === 'location') {
-          if (o.orderStatus !== 'OUT_FOR_DELIVERY') return fail(400, 'Location tracking is active only when delivery is OUT_FOR_DELIVERY');
+          // Updated server: GPS from the moment the rider accepts (riding to the restaurant).
+          // state.locationOnlyOut = server before that update.
+          const pickup = !!o.riderAcceptedAt && ['PENDING', 'PREPARING', 'PACKING'].includes(o.orderStatus);
+          if (o.orderStatus !== 'OUT_FOR_DELIVERY' && (state.locationOnlyOut || !pickup)) {
+            return fail(400, 'Location tracking is active only when delivery is OUT_FOR_DELIVERY');
+          }
           o.deliveryTracking = { latitude: body.latitude, longitude: body.longitude, accuracy: body.accuracy ?? null, updatedAt: now() };
           return ok({ deliveryTracking: o.deliveryTracking });
         }
