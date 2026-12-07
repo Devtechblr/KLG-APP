@@ -42,32 +42,34 @@ describe('adapter: backend order -> app order', () => {
   });
 
   it('builds a timeline even when statusHistory is missing', () => {
-    const o = toOrder(makeOrder({ statusHistory: undefined, orderStatus: 'DELIVERED', deliveredAt: new Date().toISOString() }));
+    // fixed times: deliveredAt must come after createdAt (now() could land in the same or a later ms)
+    const o = toOrder(makeOrder({ statusHistory: undefined, orderStatus: 'DELIVERED', createdAt: '2026-11-04T10:00:00Z', deliveredAt: '2026-11-04T10:40:00Z' }));
     expect(o.timeline.map((t) => t.status)).toEqual(['PENDING', 'DELIVERED']);
   });
 });
 
-describe('restaurant flow: accept -> prepare -> parcel -> pick up -> delivered', () => {
-  it('one clear button per stage', () => {
+// Since e09bea8: accept -> assign driver straight away (no Parcel Ready step);
+// only the driver marks an order delivered.
+describe('restaurant flow: accept -> assign driver -> driver delivers', () => {
+  it('the admin has one button: Accept Order; no Parcel Ready / Mark Delivered', () => {
     expect(NEXT_STEP.PENDING).toEqual({ to: 'PREPARING', label: 'Accept Order' });
-    expect(NEXT_STEP.ACCEPTED).toEqual({ to: 'PREPARING', label: 'Start Preparing' });
-    expect(NEXT_STEP.PREPARING).toEqual({ to: 'PACKING', label: 'Parcel Ready' });
-    expect(NEXT_STEP.PACKING).toEqual({ to: 'OUT_FOR_DELIVERY', label: 'Handed to Driver' });
-    expect(NEXT_STEP.READY.to).toBe('OUT_FOR_DELIVERY');
-    expect(NEXT_STEP.OUT_FOR_DELIVERY).toEqual({ to: 'DELIVERED', label: 'Mark Delivered' });
-    expect(NEXT_STEP.DELIVERED).toBeUndefined();
+    ['ACCEPTED', 'PREPARING', 'PACKING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED'].forEach((s) => expect(NEXT_STEP[s]).toBeUndefined());
   });
 
-  it('a ready parcel with no driver asks for a driver first', () => {
+  it('an accepted order with no driver asks for a driver', () => {
+    expect(needsDriverFor(toOrder(makeOrder({ orderStatus: 'PREPARING' })), null)).toBe(true);
     expect(needsDriverFor(toOrder(makeOrder({ orderStatus: 'PACKING' })), null)).toBe(true);
-    expect(needsDriverFor(toOrder(makeOrder({ orderStatus: 'PACKING', riderId: 'r1' })), {})).toBe(false);
-    expect(needsDriverFor(toOrder(makeOrder({ orderStatus: 'PREPARING' })), null)).toBe(false); // Parcel Ready comes first
+    expect(needsDriverFor(toOrder(makeOrder({ orderStatus: 'PREPARING', riderId: 'r1' })), {})).toBe(false);
+    expect(needsDriverFor(toOrder(makeOrder({ orderStatus: 'PENDING' })), null)).toBe(false);
+    expect(needsDriverFor(toOrder(makeOrder({ orderStatus: 'DELIVERED' })), null)).toBe(false);
   });
 
-  it('assign only after accept; cancel until dispatched', () => {
-    expect(canAssign('PENDING')).toBe(false);
+  it('a driver can be assigned on any active order; cancel until dispatched', () => {
+    expect(canAssign('PENDING')).toBe(true);
     expect(canAssign('PREPARING')).toBe(true);
-    expect(canAssign('OUT_FOR_DELIVERY')).toBe(false);
+    expect(canAssign('OUT_FOR_DELIVERY')).toBe(true);
+    expect(canAssign('DELIVERED')).toBe(false);
+    expect(canAssign('CANCELLED')).toBe(false);
     expect(canCancel('PENDING')).toBe(true);
     expect(canCancel('OUT_FOR_DELIVERY')).toBe(false);
   });
@@ -93,10 +95,10 @@ describe('restaurant flow: accept -> prepare -> parcel -> pick up -> delivered',
 
 describe('driver steps', () => {
   const o = (over) => ({ ...toOrder(makeOrder({ orderStatus: 'READY', riderId: 'r1' })), ...over });
-  it('accept -> wait for parcel -> picked up (start) -> delivered', () => {
+  it('accept -> start delivery (no wait for parcel) -> delivered', () => {
     expect(driverStep(o({ status: 'PENDING' }))).toBeNull();
     expect(driverStep(o({ status: 'PREPARING' })).to).toBe('RIDER_ACCEPT');
-    expect(driverStep(o({ status: 'PREPARING', riderAccepted: true }))).toBeNull(); // pick-up locked until parcel ready
+    expect(driverStep(o({ status: 'PREPARING', riderAccepted: true })).to).toBe('OUT_FOR_DELIVERY'); // no parcel-ready lock
     expect(driverStep(o({ status: 'PACKING', riderAccepted: true })).to).toBe('OUT_FOR_DELIVERY');
     expect(driverStep(o({})).to).toBe('RIDER_ACCEPT');
     expect(driverStep(o({ offer: true })).label).toMatch(/accept offer/);

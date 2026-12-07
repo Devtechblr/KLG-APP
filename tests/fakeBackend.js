@@ -333,7 +333,9 @@ export function createBackend() {
     const body = !init.body ? {} : isForm ? Object.fromEntries(init.body.entries()) : JSON.parse(init.body);
     const header = init.headers?.Authorization || init.headers?.authorization || '';
     const token = header.replace(/^Bearer /, '');
-    const auth = token ? state.tokens.get(token) : null;
+    // like jwt.verify on the server: an expired token is rejected (401)
+    const exp = (() => { try { return JSON.parse(atob(token.split('.')[1])).exp * 1000; } catch { return Infinity; } })();
+    const auth = token && exp > Date.now() ? state.tokens.get(token) : null;
     state.calls.push({ method, path, body });
     const { status, body: out } = route(method, path, Object.fromEntries(url.searchParams), body, auth,
       Object.fromEntries(Object.entries(init.headers || {}).map(([k, v]) => [k.toLowerCase(), v])));
