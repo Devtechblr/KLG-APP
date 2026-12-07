@@ -146,6 +146,8 @@ export function createBackend() {
         const item = {
           id: `m${state.menuItems.length + 1}`, name: body.name, category: body.category, price: Number(body.price),
           deliveryPrice: body.deliveryPrice !== undefined ? Number(body.deliveryPrice) : undefined,
+          // per-product parcel amount; state.noParcelField = server before that update (Mongoose drops it)
+          ...(state.noParcelField ? {} : { parcelCharge: Number(body.parcelCharge || 0) }),
           prepTime: Number(body.prepTime || 15), isVeg: body.isVeg !== 'false', isAvailable: body.isAvailable !== 'false',
           imageUrl: body.image ? 'https://example.test/item.webp' : '',
         };

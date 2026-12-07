@@ -9,7 +9,7 @@ import { ItemList, itemsError } from '../components/mobile/StaffControls';
 import { apiService } from '../services/api/apiService';
 import { useUi } from '../context/DataContext';
 
-const BLANK = { name: '', category: '', price: '', deliveryPrice: '', prepTime: '15', description: '', isVeg: true, isAvailable: true };
+const BLANK = { name: '', category: '', price: '', deliveryPrice: '', parcelCharge: '', prepTime: '15', description: '', isVeg: true, isAvailable: true };
 
 const addError = (e) => (e.status === 403 ? 'Your login cannot add menu items. Ask an Admin or Super Admin.' : itemsError(e));
 
@@ -33,11 +33,13 @@ export function MenuItemForm({ categories, onSaved, onCancel }) {
   const price = Number(f.price);
   const dPrice = f.deliveryPrice === '' ? null : Number(f.deliveryPrice);
   const prep = Number(f.prepTime);
+  const parcel = f.parcelCharge === '' ? 0 : Number(f.parcelCharge);
   const ok = {
     name: f.name.trim().length >= 2,
     category: !!f.category,
     price: f.price !== '' && Number.isFinite(price) && price >= 0,
     deliveryPrice: dPrice === null || (Number.isFinite(dPrice) && dPrice >= 0),
+    parcelCharge: Number.isFinite(parcel) && parcel >= 0,
     prepTime: Number.isFinite(prep) && prep >= 1 && prep <= 180,
   };
   const valid = Object.values(ok).every(Boolean);
@@ -51,19 +53,25 @@ export function MenuItemForm({ categories, onSaved, onCancel }) {
     setSaving(true);
     setError('');
     try {
-      await apiService.actions.createMenuItem({
+      const saved = await apiService.actions.createMenuItem({
         name: f.name.trim(),
         description: f.description.trim(),
         category: f.category,
         subcategory: '',
         price,
         deliveryPrice: dPrice,
+        parcelCharge: parcel,
         prepTime: prep,
         isVeg: f.isVeg,
         isAvailable: f.isAvailable,
         isBestseller: false,
       }, photo);
-      toast(`${f.name.trim()} added`, 'success');
+      // Parcel amount is per product. A server without the field drops it silently.
+      if (parcel > 0 && saved && saved.parcelCharge === undefined) {
+        toast(`${f.name.trim()} added, but the server did not save the parcel amount. It needs the KLG server update.`, 'danger');
+      } else {
+        toast(`${f.name.trim()} added`, 'success');
+      }
       onSaved();
     } catch (err) {
       setError(addError(err));
@@ -108,10 +116,17 @@ export function MenuItemForm({ categories, onSaved, onCancel }) {
           {touched && !ok.deliveryPrice && <em className="err">Enter a valid price</em>}
         </label>
       </div>
-      <label className="field"><span>Preparation time (minutes)</span>
-        <input value={f.prepTime} onChange={(e) => setF({ ...f, prepTime: e.target.value.replace(/\D/g, '').slice(0, 3) })} inputMode="numeric" aria-label="Preparation time" />
-        {touched && !ok.prepTime && <em className="err">1 to 180 minutes</em>}
-      </label>
+      <div className="field-row">
+        <label className="field"><span>Parcel amount</span>
+          <div className="prefix-input"><b>₹</b><input value={f.parcelCharge} onChange={money('parcelCharge')} inputMode="decimal" placeholder="0" aria-label="Parcel amount" /></div>
+          {touched && !ok.parcelCharge && <em className="err">Enter a valid amount</em>}
+          <small className="muted">Packing charge for 1 of this item</small>
+        </label>
+        <label className="field"><span>Prep time (min)</span>
+          <input value={f.prepTime} onChange={(e) => setF({ ...f, prepTime: e.target.value.replace(/\D/g, '').slice(0, 3) })} inputMode="numeric" aria-label="Preparation time" />
+          {touched && !ok.prepTime && <em className="err">1 to 180 minutes</em>}
+        </label>
+      </div>
       <label className="field"><span>Description (optional)</span>
         <textarea className="textarea" rows={2} value={f.description} onChange={set('description')} placeholder="Short line customers see" />
       </label>

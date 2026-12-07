@@ -372,12 +372,27 @@ describe('Menu Items page (add + hide)', () => {
     fireEvent.change(within(sheet).getByLabelText('Item category'), { target: { value: 'south-indian' } });
     fireEvent.change(within(sheet).getByLabelText('Price'), { target: { value: '70' } });
     fireEvent.change(within(sheet).getByLabelText('Delivery price'), { target: { value: '85' } });
+    fireEvent.change(within(sheet).getByLabelText('Parcel amount'), { target: { value: '10' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Add item' }));
 
     await waitFor(() => expect(be.state.menuItems.find((i) => i.name === 'Masala Dosa')).toBeTruthy());
     const added = be.state.menuItems.find((i) => i.name === 'Masala Dosa');
-    expect(added).toMatchObject({ category: 'south-indian', price: 70, deliveryPrice: 85, prepTime: 15, isVeg: true, isAvailable: true });
+    expect(added).toMatchObject({ category: 'south-indian', price: 70, deliveryPrice: 85, parcelCharge: 10, prepTime: 15, isVeg: true, isAvailable: true });
     expect(await screen.findByRole('checkbox', { name: 'Masala Dosa' })).toBeChecked();
+    expect(screen.getByText('Masala Dosa added')).toBeInTheDocument();
+  });
+
+  it('warns when the server does not store the parcel amount yet', async () => {
+    const be = installFakeBackend();
+    be.state.noParcelField = true;
+    await openPage('owner@klg.test', 'owner-pass');
+    click('Add item');
+    const sheet = await screen.findByRole('dialog', { name: 'Add menu item' });
+    fireEvent.change(within(sheet).getByPlaceholderText('e.g. Masala Dosa'), { target: { value: 'Idli' } });
+    fireEvent.change(within(sheet).getByLabelText('Price'), { target: { value: '40' } });
+    fireEvent.change(within(sheet).getByLabelText('Parcel amount'), { target: { value: '5' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Add item' }));
+    expect(await screen.findByText(/did not save the parcel amount/)).toBeInTheDocument();
   });
 
   it('hides an item from customers with its switch', async () => {
