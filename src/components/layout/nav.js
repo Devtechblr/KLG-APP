@@ -1,4 +1,4 @@
-import { Truck, Bike, Settings, Gauge, UtensilsCrossed } from 'lucide-react';
+import { Truck, Bike, Settings, Gauge, UtensilsCrossed, Image } from 'lucide-react';
 
 // Admin side of the delivery app: delivery management only.
 export const PRIMARY_NAV = [
@@ -9,6 +9,7 @@ export const PRIMARY_NAV = [
 ];
 
 export const MORE_NAV = [
+  { to: '/admin/banners', label: 'Banners', icon: Image, desc: 'Offer banners on the customer menu' },
   { to: '/admin/settings', label: 'Settings', icon: Settings, desc: 'Notifications, users, demo data' },
 ];
 
