@@ -189,6 +189,21 @@ export const apiService = {
       const { data } = await api(`/admin/menu/${id}`, { method: 'PUT', body: form, timeoutMs: 60000 });
       return data;
     },
+    // Customer menu banners (Super Admin / Admin). The image is a base64 data
+    // URL, same as the admin website's Banners page.
+    listBanners: async () => {
+      const { data } = await api('/admin/banners');
+      return Array.isArray(data) ? data : [];
+    },
+    createBanner: async (banner) => {
+      const { data } = await api('/admin/banners', { method: 'POST', body: banner, timeoutMs: 60000 });
+      return data;
+    },
+    updateBanner: async (id, changes) => {
+      const { data } = await api(`/admin/banners/${encodeURIComponent(id)}`, { method: 'PUT', body: changes, timeoutMs: 60000 });
+      return data;
+    },
+    deleteBanner: (id) => api(`/admin/banners/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     markNotificationRead: (id) => api(`/rider/notifications/${id}/read`, { method: 'POST', body: {} }),
     sendLocation: (order, coords) => api(`/rider/orders/${encodeURIComponent(order.id)}/location`, {
       method: 'POST', body: { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy },
